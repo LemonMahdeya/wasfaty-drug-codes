@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Merchandiser Barcode Scanner</title>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --primary-dark: #1557b0;
+            --secondary: #5f6368;
+            --bg: #f8f9fa;
+            --card-bg: #ffffff;
+            --text: #202124;
+            --border: #dadce0;
+            --success: #1e8e3e;
+            --danger: #d93025;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            padding: 20px;
+            margin-top: 10px;
+        }
+
+        h2 {
+            font-size: 1.3rem;
+            margin-bottom: 16px;
+            text-align: center;
+            color: var(--primary);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        select, button {
+            width: 100%;
+            padding: 14px;
+            font-size: 1rem;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+        }
+
+        select {
+            background-color: #fff;
+            color: var(--text);
+        }
+
+        button {
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:active {
+            background-color: var(--primary-dark);
+        }
+
+        .btn-secondary {
+            background-color: #e8f0fe;
+            color: var(--primary);
+        }
+
+        .btn-outline {
+            background-color: transparent;
+            border: 1px solid var(--border);
+            color: var(--secondary);
+        }
+
+        .store-badge {
+            background-color: #e8f0fe;
+            color: var(--primary-dark);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 16px;
+            font-size: 0.95rem;
+        }
+
+        #reader {
+            width: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 16px;
+            border: 2px solid var(--primary);
+        }
+
+        .result-card {
+            background: #f1f3f4;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .item-header {
+            background-color: #ffffff;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            border-left: 4px solid var(--primary);
+        }
+
+        .item-header-label {
+            font-size: 0.8rem;
+            color: var(--secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .item-header-value {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text);
+            line-height: 1.3;
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #e0e0e0;
+            font-size: 0.95rem;
+            gap: 10px;
+        }
+
+        .result-row:last-child {
+            border-bottom: none;
+        }
+
+        .result-label {
+            color: var(--secondary);
+            font-weight: 500;
+        }
+
+        .result-value {
+            font-weight: 700;
+            color: var(--text);
+            text-align: right;
+        }
+
+        .error-msg {
+            background-color: #fce8e6;
+            color: var(--danger);
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 16px;
+            font-weight: 500;
+        }
+
+        .loader {
+            text-align: center;
+            padding: 20px;
+            color: var(--secondary);
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="loader">
+        Loading database... Please wait.
+    </div>
+
+    <!-- Screen 1: Select Pharmacy -->
+    <div id="store-screen" class="hidden">
+        <h2>Select Pharmacy</h2>
+        <select id="store-select">
+            <option value="" disabled selected>-- Choose a Store --</option>
+        </select>
+        <button id="confirm-store-btn" class="btn-primary">Confirm Store</button>
+    </div>
+
+    <!-- Screen 2: Scan Barcode -->
+    <div id="scan-screen" class="hidden">
+        <div class="store-badge" id="current-store-display">Store: -</div>
+
+        <button id="start-scan-btn" class="btn-primary">📷 Scan New Barcode</button>
+
+        <div id="reader" class="hidden"></div>
+        <button id="stop-scan-btn" class="btn-outline hidden">Cancel Scan</button>
+    </div>
+
+    <!-- Screen 3: Scan Result -->
+    <div id="result-screen" class="hidden">
+        <div class="store-badge" id="result-store-display">Store: -</div>
+
+        <div id="error-box" class="error-msg hidden">
+            Barcode not found in this store!
+        </div>
+
+        <div id="data-box" class="result-card hidden">
+            <div class="item-header">
+                <div class="item-header-label">Item Name</div>
+                <div class="item-header-value" id="res-item-name">-</div>
+            </div>
+
+            <div class="result-row">
+                <span class="result-label">International Code:</span>
+                <span class="result-value" id="res-intl-code">-</span>
+            </div>
+            <div class="result-row">
+                <span class="result-label">Ascon Code:</span>
+                <span class="result-value" id="res-ascon-code">-</span>
+            </div>
+            <div class="result-row">
+                <span class="result-label" id="res-store-date-label">Last In Date (Store):</span>
+                <span class="result-value" id="res-store-date">-</span>
+            </div>
+            <div class="result-row">
+                <span class="result-label">Last In Date (MAIN STORE):</span>
+                <span class="result-value" id="res-main-date">-</span>
+            </div>
+        </div>
+
+        <button id="scan-again-btn" class="btn-primary">🔄 Start New Scan</button>
+        <button id="change-store-btn" class="btn-secondary">🏪 Start at New Store</button>
+    </div>
+</div>
+
+<script>
+    const GITHUB_JSON_URL = "https://raw.githubusercontent.com/LemonMahdeya/wasfaty-drug-codes/refs/heads/main/data.json";
+
+    let database = [];
+    let selectedStore = "";
+    let html5QrCode = null;
+
+    const loadingScreen = document.getElementById('loading-screen');
+    const storeScreen = document.getElementById('store-screen');
+    const scanScreen = document.getElementById('scan-screen');
+    const resultScreen = document.getElementById('result-screen');
+
+    const storeSelect = document.getElementById('store-select');
+    const confirmStoreBtn = document.getElementById('confirm-store-btn');
+
+    const currentStoreDisplay = document.getElementById('current-store-display');
+    const startScanBtn = document.getElementById('start-scan-btn');
+    const stopScanBtn = document.getElementById('stop-scan-btn');
+    const readerDiv = document.getElementById('reader');
+
+    const resultStoreDisplay = document.getElementById('result-store-display');
+    const errorBox = document.getElementById('error-box');
+    const dataBox = document.getElementById('data-box');
+    const scanAgainBtn = document.getElementById('scan-again-btn');
+    const changeStoreBtn = document.getElementById('change-store-btn');
+
+    async function loadDatabase() {
+        try {
+            const response = await fetch(`${GITHUB_JSON_URL}?t=${new Date().getTime()}`);
+            if (!response.ok) throw new Error("Failed to fetch JSON");
+            database = await response.json();
+
+            populateStores();
+            loadingScreen.classList.add('hidden');
+            storeScreen.classList.remove('hidden');
+        } catch (error) {
+            loadingScreen.innerHTML = `<span style="color:red;">Error loading data. Check internet connection or GitHub URL.</span>`;
+            console.error(error);
+        }
+    }
+
+    function populateStores() {
+        const stores = [...new Set(database.map(item => item.s))].filter(Boolean).sort();
+        storeSelect.innerHTML = '<option value="" disabled selected>-- Choose a Store --</option>';
+        stores.forEach(store => {
+            const option = document.createElement('option');
+            option.value = store;
+            option.textContent = store;
+            storeSelect.appendChild(option);
+        });
+    }
+
+    confirmStoreBtn.addEventListener('click', () => {
+        if (!storeSelect.value) {
+            alert("Please select a pharmacy first.");
+            return;
+        }
+        selectedStore = storeSelect.value;
+        currentStoreDisplay.textContent = `Store: ${selectedStore}`;
+        resultStoreDisplay.textContent = `Store: ${selectedStore}`;
+
+        storeScreen.classList.add('hidden');
+        scanScreen.classList.remove('hidden');
+    });
+
+    startScanBtn.addEventListener('click', async () => {
+        startScanBtn.classList.add('hidden');
+        readerDiv.classList.remove('hidden');
+        stopScanBtn.classList.remove('hidden');
+
+        try {
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("reader");
+            }
+
+            const config = {
+                fps: 15,
+                qrbox: { width: 250, height: 150 },
+                aspectRatio: 1.0
+            };
+
+            const cameras = await Html5Qrcode.getCameras();
+            let cameraIdOrConfig = { facingMode: "environment" };
+
+            if (cameras && cameras.length > 0) {
+                const backCamera = cameras.find(cam =>
+                    /back|rear|environment/i.test(cam.label)
+                );
+                cameraIdOrConfig = backCamera ? backCamera.id : cameras[cameras.length - 1].id;
+            }
+
+            await html5QrCode.start(cameraIdOrConfig, config, onScanSuccess);
+        } catch (err) {
+            console.error("Camera error:", err);
+            alert(
+                "Camera failed to open.\n" +
+                "Reason: " + (err && err.message ? err.message : err) + "\n" +
+                "Please allow Camera permission in Chrome and ensure you are on HTTPS."
+            );
+            resetScannerUI();
+        }
+    });
+
+    stopScanBtn.addEventListener('click', () => {
+        stopCamera().then(resetScannerUI);
+    });
+
+    function stopCamera() {
+        if (html5QrCode && html5QrCode.isScanning) {
+            return html5QrCode.stop().then(() => {
+                html5QrCode.clear();
+            }).catch(err => console.error(err));
+        }
+        return Promise.resolve();
+    }
+
+    function resetScannerUI() {
+        readerDiv.classList.add('hidden');
+        stopScanBtn.classList.add('hidden');
+        startScanBtn.classList.remove('hidden');
+    }
+
+    function onScanSuccess(decodedText) {
+        if (navigator.vibrate) navigator.vibrate(100);
+
+        stopCamera().then(() => {
+            resetScannerUI();
+            searchBarcode(decodedText.trim());
+        });
+    }
+
+    function searchBarcode(barcode) {
+        scanScreen.classList.add('hidden');
+        resultScreen.classList.remove('hidden');
+
+        const record = database.find(item =>
+            String(item.s).trim() === selectedStore &&
+            String(item.i).trim() === barcode
+        );
+
+        if (record) {
+            errorBox.classList.add('hidden');
+            dataBox.classList.remove('hidden');
+
+            document.getElementById('res-item-name').textContent = record.n || "N/A";
+            document.getElementById('res-intl-code').textContent = record.i || "N/A";
+            document.getElementById('res-ascon-code').textContent = record.a || "N/A";
+            document.getElementById('res-store-date-label').textContent = `Last In Date (${selectedStore}):`;
+            document.getElementById('res-store-date').textContent = record.d1 || "N/A";
+            document.getElementById('res-main-date').textContent = record.d2 || "N/A";
+        } else {
+            dataBox.classList.add('hidden');
+            errorBox.classList.remove('hidden');
+            errorBox.innerHTML = `Barcode <b>${barcode}</b> not found in <b>${selectedStore}</b>!`;
+        }
+    }
+
+    scanAgainBtn.addEventListener('click', () => {
+        resultScreen.classList.add('hidden');
+        scanScreen.classList.remove('hidden');
+        startScanBtn.click();
+    });
+
+    changeStoreBtn.addEventListener('click', () => {
+        resultScreen.classList.add('hidden');
+        storeSelect.value = "";
+        storeScreen.classList.remove('hidden');
+    });
+
+    loadDatabase();
+</script>
+
+</body>
+</html>
