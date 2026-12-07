@@ -382,6 +382,8 @@ let html5QrCode = null;
 
 let isStartingScanner = false;
 
+let scanLocked = false;
+
 
 // ==========================================
 // DOM ELEMENTS
@@ -662,34 +664,37 @@ startScanBtn.addEventListener("click", async () => {
     if (isStartingScanner) return;
 
     isStartingScanner = true;
+    scanLocked = false;
 
     startScanBtn.disabled = true;
-
     startScanBtn.classList.add("hidden");
-
     readerDiv.classList.remove("hidden");
-
     stopScanBtn.classList.remove("hidden");
 
     try {
 
-        if (!html5QrCode) {
+        await stopCamera();
 
-            html5QrCode = new Html5Qrcode("reader");
-
-        }
+        html5QrCode = new Html5Qrcode("reader", {
+            formatsToSupport: [
+                Html5QrcodeSupportedFormats.EAN_13,
+                Html5QrcodeSupportedFormats.EAN_8,
+                Html5QrcodeSupportedFormats.UPC_A,
+                Html5QrcodeSupportedFormats.UPC_E,
+                Html5QrcodeSupportedFormats.CODE_128,
+                Html5QrcodeSupportedFormats.CODE_39,
+                Html5QrcodeSupportedFormats.ITF
+            ],
+            verbose: false
+        });
 
         const config = {
-
             fps: 15,
-
             qrbox: {
-                width: 250,
-                height: 150
+                width: 260,
+                height: 120
             },
-
             aspectRatio: 1.0
-
         };
 
         const cameras = await Html5Qrcode.getCameras();
@@ -732,7 +737,6 @@ startScanBtn.addEventListener("click", async () => {
     } finally {
 
         isStartingScanner = false;
-
         startScanBtn.disabled = false;
 
     }
@@ -747,7 +751,6 @@ startScanBtn.addEventListener("click", async () => {
 stopScanBtn.addEventListener("click", async () => {
 
     await stopCamera();
-
     resetScannerUI();
 
 });
@@ -755,19 +758,18 @@ stopScanBtn.addEventListener("click", async () => {
 
 async function stopCamera() {
 
-    if (html5QrCode && html5QrCode.isScanning) {
+    if (html5QrCode) {
 
         try {
-
-            await html5QrCode.stop();
-
-            html5QrCode.clear();
-
+            if (html5QrCode.isScanning) {
+                await html5QrCode.stop();
+            }
         } catch (err) {
-
             console.error("Camera stopping error:", err);
-
         }
+
+        html5QrCode = null;
+        readerDiv.innerHTML = "";
 
     }
 
@@ -780,12 +782,10 @@ async function stopCamera() {
 
 function resetScannerUI() {
 
+    scanLocked = false;
     readerDiv.classList.add("hidden");
-
     stopScanBtn.classList.add("hidden");
-
     startScanBtn.classList.remove("hidden");
-
     startScanBtn.disabled = false;
 
 }
@@ -794,10 +794,6 @@ function resetScannerUI() {
 // ==========================================
 // BARCODE SCAN SUCCESS
 // ==========================================
-
-let lastScannedBarcode = "";
-
-let scanLocked = false;
 
 function onScanSuccess(decodedText) {
 
