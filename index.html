@@ -1,10 +1,14 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
     <title>Merchandiser Barcode Scanner</title>
+
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
     <style>
         :root {
             --primary: #1a73e8;
@@ -16,6 +20,7 @@
             --border: #dadce0;
             --success: #1e8e3e;
             --danger: #d93025;
+            --warning: #f9ab00;
         }
 
         * {
@@ -79,6 +84,11 @@
             align-items: center;
             justify-content: center;
             gap: 8px;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
         }
 
         .btn-primary {
@@ -148,12 +158,13 @@
             font-weight: 700;
             color: var(--text);
             line-height: 1.3;
+            overflow-wrap: anywhere;
         }
 
         .result-row {
             display: flex;
             justify-content: space-between;
-            align-items: center;
+            align-items: flex-start;
             padding: 10px 0;
             border-bottom: 1px solid #e0e0e0;
             font-size: 0.95rem;
@@ -167,17 +178,31 @@
         .result-label {
             color: var(--secondary);
             font-weight: 500;
+            flex: 1;
         }
 
         .result-value {
             font-weight: 700;
             color: var(--text);
             text-align: right;
+            flex: 1;
+            overflow-wrap: anywhere;
         }
 
         .error-msg {
             background-color: #fce8e6;
             color: var(--danger);
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 16px;
+            font-weight: 500;
+            overflow-wrap: anywhere;
+        }
+
+        .success-msg {
+            background-color: #e6f4ea;
+            color: var(--success);
             padding: 12px;
             border-radius: 8px;
             text-align: center;
@@ -191,242 +216,810 @@
             color: var(--secondary);
             font-weight: 500;
         }
+
+        .database-info {
+            background: #f1f3f4;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 0.85rem;
+            color: var(--secondary);
+            line-height: 1.7;
+        }
+
+        .duplicate-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--primary-dark);
+            margin-bottom: 10px;
+        }
+
+        .duplicate-card {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+        }
+
+        .duplicate-number {
+            color: var(--primary);
+            font-size: 0.8rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .footer {
+            text-align: center;
+            color: #9aa0a6;
+            font-size: 0.75rem;
+            margin-top: 12px;
+        }
     </style>
 </head>
+
 <body>
 
 <div class="container">
+
     <!-- Loading Screen -->
+
     <div id="loading-screen" class="loader">
         Loading database... Please wait.
     </div>
 
-    <!-- Screen 1: Select Pharmacy -->
+    <!-- Store Selection -->
+
     <div id="store-screen" class="hidden">
+
         <h2>Select Pharmacy</h2>
+
+        <div id="database-info" class="database-info hidden"></div>
+
         <select id="store-select">
-            <option value="" disabled selected>-- Choose a Store --</option>
+            <option value="">-- Choose a Store --</option>
         </select>
-        <button id="confirm-store-btn" class="btn-primary">Confirm Store</button>
+
+        <button id="confirm-store-btn" class="btn-primary">
+            Confirm Store
+        </button>
+
     </div>
 
-    <!-- Screen 2: Scan Barcode -->
-    <div id="scan-screen" class="hidden">
-        <div class="store-badge" id="current-store-display">Store: -</div>
+    <!-- Scanner Screen -->
 
-        <button id="start-scan-btn" class="btn-primary">📷 Scan New Barcode</button>
+    <div id="scan-screen" class="hidden">
+
+        <div class="store-badge" id="current-store-display">
+            Store: -
+        </div>
+
+        <button id="start-scan-btn" class="btn-primary">
+            📷 Scan New Barcode
+        </button>
 
         <div id="reader" class="hidden"></div>
-        <button id="stop-scan-btn" class="btn-outline hidden">Cancel Scan</button>
+
+        <button id="stop-scan-btn" class="btn-outline hidden">
+            Cancel Scan
+        </button>
+
     </div>
 
-    <!-- Screen 3: Scan Result -->
+    <!-- Result Screen -->
+
     <div id="result-screen" class="hidden">
-        <div class="store-badge" id="result-store-display">Store: -</div>
+
+        <div class="store-badge" id="result-store-display">
+            Store: -
+        </div>
 
         <div id="error-box" class="error-msg hidden">
             Barcode not found in this store!
         </div>
 
         <div id="data-box" class="result-card hidden">
-            <div class="item-header">
-                <div class="item-header-label">Item Name</div>
-                <div class="item-header-value" id="res-item-name">-</div>
-            </div>
 
-            <div class="result-row">
-                <span class="result-label">International Code:</span>
-                <span class="result-value" id="res-intl-code">-</span>
-            </div>
-            <div class="result-row">
-                <span class="result-label">Ascon Code:</span>
-                <span class="result-value" id="res-ascon-code">-</span>
-            </div>
-            <div class="result-row">
-                <span class="result-label" id="res-store-date-label">Last In Date (Store):</span>
-                <span class="result-value" id="res-store-date">-</span>
-            </div>
-            <div class="result-row">
-                <span class="result-label">Last In Date (MAIN STORE):</span>
-                <span class="result-value" id="res-main-date">-</span>
-            </div>
+            <div id="duplicate-info" class="success-msg hidden"></div>
+
+            <div id="results-container"></div>
+
         </div>
 
-        <button id="scan-again-btn" class="btn-primary">🔄 Start New Scan</button>
-        <button id="change-store-btn" class="btn-secondary">🏪 Start at New Store</button>
+        <button id="scan-again-btn" class="btn-primary">
+            🔄 Start New Scan
+        </button>
+
+        <button id="change-store-btn" class="btn-secondary">
+            🏪 Start at New Store
+        </button>
+
     </div>
+
+    <div class="footer">
+        Lemon Pharmacy | Merchandiser Scanner
+    </div>
+
 </div>
 
 <script>
-    const GITHUB_JSON_URL = "https://raw.githubusercontent.com/LemonMahdeya/wasfaty-drug-codes/refs/heads/main/data.json";
 
-    let database = [];
-    let selectedStore = "";
-    let html5QrCode = null;
+// ==========================================
+// CONFIGURATION
+// ==========================================
 
-    const loadingScreen = document.getElementById('loading-screen');
-    const storeScreen = document.getElementById('store-screen');
-    const scanScreen = document.getElementById('scan-screen');
-    const resultScreen = document.getElementById('result-screen');
+const GITHUB_JSON_URL =
+    "https://raw.githubusercontent.com/LemonMahdeya/wasfaty-drug-codes/refs/heads/main/data.json";
 
-    const storeSelect = document.getElementById('store-select');
-    const confirmStoreBtn = document.getElementById('confirm-store-btn');
+const EXPECTED_SCHEMA_VERSION = 2;
 
-    const currentStoreDisplay = document.getElementById('current-store-display');
-    const startScanBtn = document.getElementById('start-scan-btn');
-    const stopScanBtn = document.getElementById('stop-scan-btn');
-    const readerDiv = document.getElementById('reader');
 
-    const resultStoreDisplay = document.getElementById('result-store-display');
-    const errorBox = document.getElementById('error-box');
-    const dataBox = document.getElementById('data-box');
-    const scanAgainBtn = document.getElementById('scan-again-btn');
-    const changeStoreBtn = document.getElementById('change-store-btn');
+// ==========================================
+// GLOBAL VARIABLES
+// ==========================================
 
-    async function loadDatabase() {
-        try {
-            const response = await fetch(`${GITHUB_JSON_URL}?t=${new Date().getTime()}`);
-            if (!response.ok) throw new Error("Failed to fetch JSON");
-            database = await response.json();
+let database = null;
 
-            populateStores();
-            loadingScreen.classList.add('hidden');
-            storeScreen.classList.remove('hidden');
-        } catch (error) {
-            loadingScreen.innerHTML = `<span style="color:red;">Error loading data. Check internet connection or GitHub URL.</span>`;
-            console.error(error);
-        }
-    }
+let records = [];
 
-    function populateStores() {
-        const stores = [...new Set(database.map(item => item.s))].filter(Boolean).sort();
-        storeSelect.innerHTML = '<option value="" disabled selected>-- Choose a Store --</option>';
-        stores.forEach(store => {
-            const option = document.createElement('option');
-            option.value = store;
-            option.textContent = store;
-            storeSelect.appendChild(option);
-        });
-    }
+let selectedStore = "";
 
-    confirmStoreBtn.addEventListener('click', () => {
-        if (!storeSelect.value) {
-            alert("Please select a pharmacy first.");
-            return;
-        }
-        selectedStore = storeSelect.value;
-        currentStoreDisplay.textContent = `Store: ${selectedStore}`;
-        resultStoreDisplay.textContent = `Store: ${selectedStore}`;
+let html5QrCode = null;
 
-        storeScreen.classList.add('hidden');
-        scanScreen.classList.remove('hidden');
-    });
+let isStartingScanner = false;
 
-    startScanBtn.addEventListener('click', async () => {
-        startScanBtn.classList.add('hidden');
-        readerDiv.classList.remove('hidden');
-        stopScanBtn.classList.remove('hidden');
 
-        try {
-            if (!html5QrCode) {
-                html5QrCode = new Html5Qrcode("reader");
-            }
+// ==========================================
+// DOM ELEMENTS
+// ==========================================
 
-            const config = {
-                fps: 15,
-                qrbox: { width: 250, height: 150 },
-                aspectRatio: 1.0
-            };
+const loadingScreen =
+    document.getElementById("loading-screen");
 
-            const cameras = await Html5Qrcode.getCameras();
-            let cameraIdOrConfig = { facingMode: "environment" };
+const storeScreen =
+    document.getElementById("store-screen");
 
-            if (cameras && cameras.length > 0) {
-                const backCamera = cameras.find(cam =>
-                    /back|rear|environment/i.test(cam.label)
-                );
-                cameraIdOrConfig = backCamera ? backCamera.id : cameras[cameras.length - 1].id;
-            }
+const scanScreen =
+    document.getElementById("scan-screen");
 
-            await html5QrCode.start(cameraIdOrConfig, config, onScanSuccess);
-        } catch (err) {
-            console.error("Camera error:", err);
-            alert(
-                "Camera failed to open.\n" +
-                "Reason: " + (err && err.message ? err.message : err) + "\n" +
-                "Please allow Camera permission in Chrome and ensure you are on HTTPS."
-            );
-            resetScannerUI();
-        }
-    });
+const resultScreen =
+    document.getElementById("result-screen");
 
-    stopScanBtn.addEventListener('click', () => {
-        stopCamera().then(resetScannerUI);
-    });
+const storeSelect =
+    document.getElementById("store-select");
 
-    function stopCamera() {
-        if (html5QrCode && html5QrCode.isScanning) {
-            return html5QrCode.stop().then(() => {
-                html5QrCode.clear();
-            }).catch(err => console.error(err));
-        }
-        return Promise.resolve();
-    }
+const confirmStoreBtn =
+    document.getElementById("confirm-store-btn");
 
-    function resetScannerUI() {
-        readerDiv.classList.add('hidden');
-        stopScanBtn.classList.add('hidden');
-        startScanBtn.classList.remove('hidden');
-    }
+const currentStoreDisplay =
+    document.getElementById("current-store-display");
 
-    function onScanSuccess(decodedText) {
-        if (navigator.vibrate) navigator.vibrate(100);
+const resultStoreDisplay =
+    document.getElementById("result-store-display");
 
-        stopCamera().then(() => {
-            resetScannerUI();
-            searchBarcode(decodedText.trim());
-        });
-    }
+const startScanBtn =
+    document.getElementById("start-scan-btn");
 
-    function searchBarcode(barcode) {
-        scanScreen.classList.add('hidden');
-        resultScreen.classList.remove('hidden');
+const stopScanBtn =
+    document.getElementById("stop-scan-btn");
 
-        const record = database.find(item =>
-            String(item.s).trim() === selectedStore &&
-            String(item.i).trim() === barcode
+const readerDiv =
+    document.getElementById("reader");
+
+const errorBox =
+    document.getElementById("error-box");
+
+const dataBox =
+    document.getElementById("data-box");
+
+const duplicateInfo =
+    document.getElementById("duplicate-info");
+
+const resultsContainer =
+    document.getElementById("results-container");
+
+const databaseInfo =
+    document.getElementById("database-info");
+
+const scanAgainBtn =
+    document.getElementById("scan-again-btn");
+
+const changeStoreBtn =
+    document.getElementById("change-store-btn");
+
+
+// ==========================================
+// DATABASE LOADING
+// ==========================================
+
+async function loadDatabase() {
+
+    try {
+
+        loadingScreen.textContent =
+            "Loading database... Please wait.";
+
+        const response = await fetch(
+            `${GITHUB_JSON_URL}?t=${Date.now()}`
         );
 
-        if (record) {
-            errorBox.classList.add('hidden');
-            dataBox.classList.remove('hidden');
-
-            document.getElementById('res-item-name').textContent = record.n || "N/A";
-            document.getElementById('res-intl-code').textContent = record.i || "N/A";
-            document.getElementById('res-ascon-code').textContent = record.a || "N/A";
-            document.getElementById('res-store-date-label').textContent = `Last In Date (${selectedStore}):`;
-            document.getElementById('res-store-date').textContent = record.d1 || "N/A";
-            document.getElementById('res-main-date').textContent = record.d2 || "N/A";
-        } else {
-            dataBox.classList.add('hidden');
-            errorBox.classList.remove('hidden');
-            errorBox.innerHTML = `Barcode <b>${barcode}</b> not found in <b>${selectedStore}</b>!`;
+        if (!response.ok) {
+            throw new Error(
+                `HTTP Error: ${response.status}`
+            );
         }
+
+        const jsonData = await response.json();
+
+        // Validate JSON structure
+
+        if (!jsonData || typeof jsonData !== "object") {
+            throw new Error("Invalid database format.");
+        }
+
+        if (jsonData.schema_version !== EXPECTED_SCHEMA_VERSION) {
+            throw new Error(
+                "Unsupported database version. Expected version 2."
+            );
+        }
+
+        if (!Array.isArray(jsonData.records)) {
+            throw new Error(
+                "Database records are missing or invalid."
+            );
+        }
+
+        // Validate individual records without deleting any rows
+
+        const invalidRecords = jsonData.records.filter(record =>
+            !record ||
+            typeof record !== "object" ||
+            Array.isArray(record)
+        );
+
+        if (invalidRecords.length > 0) {
+            throw new Error(
+                `Database contains ${invalidRecords.length} invalid records.`
+            );
+        }
+
+        database = jsonData;
+
+        records = database.records;
+
+        // Verify record count
+
+        if (
+            database.metadata &&
+            Number(database.metadata.total_records) !== records.length
+        ) {
+            console.warn(
+                "Warning: Metadata record count does not match actual records."
+            );
+        }
+
+        populateStores();
+
+        showDatabaseInfo();
+
+        loadingScreen.classList.add("hidden");
+
+        storeScreen.classList.remove("hidden");
+
+    } catch (error) {
+
+        console.error("Database loading error:", error);
+
+        loadingScreen.innerHTML = "";
+
+        const errorText = document.createElement("div");
+
+        errorText.style.color = "red";
+
+        errorText.textContent =
+            "Error loading database: " + error.message;
+
+        loadingScreen.appendChild(errorText);
+
+        const retryButton = document.createElement("button");
+
+        retryButton.className = "btn-primary";
+
+        retryButton.textContent = "Retry Loading";
+
+        retryButton.addEventListener("click", loadDatabase);
+
+        loadingScreen.appendChild(retryButton);
+
     }
 
-    scanAgainBtn.addEventListener('click', () => {
-        resultScreen.classList.add('hidden');
-        scanScreen.classList.remove('hidden');
-        startScanBtn.click();
+}
+
+
+// ==========================================
+// DATABASE INFORMATION
+// ==========================================
+
+function showDatabaseInfo() {
+
+    const metadata = database.metadata || {};
+
+    databaseInfo.classList.remove("hidden");
+
+    databaseInfo.textContent =
+        `Database Records: ${records.length.toLocaleString()} | ` +
+        `Stores: ${Number(metadata.total_stores || 0).toLocaleString()} | ` +
+        `Version: ${database.schema_version}`;
+
+}
+
+
+// ==========================================
+// POPULATE STORES
+// ==========================================
+
+function populateStores() {
+
+    const stores = [
+        ...new Set(
+            records
+                .map(item => normalizeText(item.store_name))
+                .filter(Boolean)
+        )
+    ].sort((a, b) => a.localeCompare(b));
+
+    storeSelect.innerHTML = "";
+
+    const defaultOption = document.createElement("option");
+
+    defaultOption.value = "";
+
+    defaultOption.textContent = "-- Choose a Store --";
+
+    storeSelect.appendChild(defaultOption);
+
+    stores.forEach(store => {
+
+        const option = document.createElement("option");
+
+        option.value = store;
+
+        option.textContent = store;
+
+        storeSelect.appendChild(option);
+
     });
 
-    changeStoreBtn.addEventListener('click', () => {
-        resultScreen.classList.add('hidden');
-        storeSelect.value = "";
-        storeScreen.classList.remove('hidden');
+}
+
+
+// ==========================================
+// TEXT NORMALIZATION
+// ==========================================
+
+function normalizeText(value) {
+
+    return String(value ?? "").trim();
+
+}
+
+
+// ==========================================
+// STORE SELECTION
+// ==========================================
+
+confirmStoreBtn.addEventListener("click", () => {
+
+    if (!storeSelect.value) {
+
+        alert("Please select a pharmacy first.");
+
+        return;
+
+    }
+
+    selectedStore = storeSelect.value;
+
+    currentStoreDisplay.textContent =
+        `Store: ${selectedStore}`;
+
+    resultStoreDisplay.textContent =
+        `Store: ${selectedStore}`;
+
+    storeScreen.classList.add("hidden");
+
+    scanScreen.classList.remove("hidden");
+
+});
+
+
+// ==========================================
+// START BARCODE SCANNER
+// ==========================================
+
+startScanBtn.addEventListener("click", async () => {
+
+    if (isStartingScanner) return;
+
+    isStartingScanner = true;
+
+    startScanBtn.disabled = true;
+
+    startScanBtn.classList.add("hidden");
+
+    readerDiv.classList.remove("hidden");
+
+    stopScanBtn.classList.remove("hidden");
+
+    try {
+
+        if (!html5QrCode) {
+
+            html5QrCode = new Html5Qrcode("reader");
+
+        }
+
+        const config = {
+
+            fps: 15,
+
+            qrbox: {
+                width: 250,
+                height: 150
+            },
+
+            aspectRatio: 1.0
+
+        };
+
+        const cameras = await Html5Qrcode.getCameras();
+
+        let cameraIdOrConfig = {
+            facingMode: "environment"
+        };
+
+        if (cameras && cameras.length > 0) {
+
+            const backCamera = cameras.find(cam =>
+                /back|rear|environment/i.test(cam.label)
+            );
+
+            cameraIdOrConfig = backCamera
+                ? backCamera.id
+                : cameras[cameras.length - 1].id;
+
+        }
+
+        await html5QrCode.start(
+            cameraIdOrConfig,
+            config,
+            onScanSuccess
+        );
+
+    } catch (err) {
+
+        console.error("Camera error:", err);
+
+        alert(
+            "Camera failed to open.\n" +
+            "Reason: " +
+            (err && err.message ? err.message : err) +
+            "\nPlease allow Camera permission in Chrome and ensure you are on HTTPS."
+        );
+
+        resetScannerUI();
+
+    } finally {
+
+        isStartingScanner = false;
+
+        startScanBtn.disabled = false;
+
+    }
+
+});
+
+
+// ==========================================
+// STOP CAMERA
+// ==========================================
+
+stopScanBtn.addEventListener("click", async () => {
+
+    await stopCamera();
+
+    resetScannerUI();
+
+});
+
+
+async function stopCamera() {
+
+    if (html5QrCode && html5QrCode.isScanning) {
+
+        try {
+
+            await html5QrCode.stop();
+
+            html5QrCode.clear();
+
+        } catch (err) {
+
+            console.error("Camera stopping error:", err);
+
+        }
+
+    }
+
+}
+
+
+// ==========================================
+// RESET SCANNER UI
+// ==========================================
+
+function resetScannerUI() {
+
+    readerDiv.classList.add("hidden");
+
+    stopScanBtn.classList.add("hidden");
+
+    startScanBtn.classList.remove("hidden");
+
+    startScanBtn.disabled = false;
+
+}
+
+
+// ==========================================
+// BARCODE SCAN SUCCESS
+// ==========================================
+
+let lastScannedBarcode = "";
+
+let scanLocked = false;
+
+function onScanSuccess(decodedText) {
+
+    if (scanLocked) return;
+
+    scanLocked = true;
+
+    if (navigator.vibrate) {
+        navigator.vibrate(100);
+    }
+
+    const barcode = normalizeText(decodedText);
+
+    stopCamera().then(() => {
+
+        resetScannerUI();
+
+        searchBarcode(barcode);
+
     });
 
-    loadDatabase();
+}
+
+
+// ==========================================
+// BARCODE SEARCH
+// ==========================================
+
+function searchBarcode(barcode) {
+
+    scanScreen.classList.add("hidden");
+
+    resultScreen.classList.remove("hidden");
+
+    errorBox.classList.add("hidden");
+
+    dataBox.classList.add("hidden");
+
+    duplicateInfo.classList.add("hidden");
+
+    resultsContainer.innerHTML = "";
+
+    // Search all records, not just the first matching row
+
+    const matches = records.filter(item =>
+
+        normalizeText(item.store_name) === selectedStore &&
+
+        normalizeText(item.international_code) === barcode
+
+    );
+
+    if (matches.length > 0) {
+
+        errorBox.classList.add("hidden");
+
+        dataBox.classList.remove("hidden");
+
+        // Show duplicate count if more than one record exists
+
+        if (matches.length > 1) {
+
+            duplicateInfo.classList.remove("hidden");
+
+            duplicateInfo.textContent =
+                `Found ${matches.length} matching records for this barcode.`;
+
+        }
+
+        // Display every matching record
+
+        matches.forEach((record, index) => {
+
+            renderRecord(record, index, matches.length);
+
+        });
+
+    } else {
+
+        dataBox.classList.add("hidden");
+
+        errorBox.classList.remove("hidden");
+
+        errorBox.textContent =
+            `Barcode ${barcode} not found in ${selectedStore}!`;
+
+    }
+
+}
+
+
+// ==========================================
+// RENDER RECORD
+// ==========================================
+
+function renderRecord(record, index, total) {
+
+    const card = document.createElement("div");
+
+    card.className = "duplicate-card";
+
+    if (total > 1) {
+
+        const number = document.createElement("div");
+
+        number.className = "duplicate-number";
+
+        number.textContent =
+            `Record ${index + 1} of ${total}`;
+
+        card.appendChild(number);
+
+    }
+
+    // Item Name
+
+    const itemHeader = document.createElement("div");
+
+    itemHeader.className = "item-header";
+
+    const itemLabel = document.createElement("div");
+
+    itemLabel.className = "item-header-label";
+
+    itemLabel.textContent = "Item Name";
+
+    const itemValue = document.createElement("div");
+
+    itemValue.className = "item-header-value";
+
+    itemValue.textContent =
+        normalizeText(record.item_name) || "N/A";
+
+    itemHeader.appendChild(itemLabel);
+
+    itemHeader.appendChild(itemValue);
+
+    card.appendChild(itemHeader);
+
+    // Other fields
+
+    addResultRow(
+        card,
+        "International Code:",
+        record.international_code
+    );
+
+    addResultRow(
+        card,
+        "Ascon Code:",
+        record.ascon_code
+    );
+
+    addResultRow(
+        card,
+        `Last In Date (${selectedStore}):`,
+        record.last_in_date_store
+    );
+
+    addResultRow(
+        card,
+        "Last In Date (MAIN STORE):",
+        record.last_in_date_main_store
+    );
+
+    resultsContainer.appendChild(card);
+
+}
+
+
+// ==========================================
+// ADD RESULT ROW
+// ==========================================
+
+function addResultRow(container, label, value) {
+
+    const row = document.createElement("div");
+
+    row.className = "result-row";
+
+    const labelElement = document.createElement("span");
+
+    labelElement.className = "result-label";
+
+    labelElement.textContent = label;
+
+    const valueElement = document.createElement("span");
+
+    valueElement.className = "result-value";
+
+    valueElement.textContent =
+        normalizeText(value) || "N/A";
+
+    row.appendChild(labelElement);
+
+    row.appendChild(valueElement);
+
+    container.appendChild(row);
+
+}
+
+
+// ==========================================
+// SCAN AGAIN
+// ==========================================
+
+scanAgainBtn.addEventListener("click", () => {
+
+    resultScreen.classList.add("hidden");
+
+    scanScreen.classList.remove("hidden");
+
+    scanLocked = false;
+
+    startScanBtn.click();
+
+});
+
+
+// ==========================================
+// CHANGE STORE
+// ==========================================
+
+changeStoreBtn.addEventListener("click", () => {
+
+    resultScreen.classList.add("hidden");
+
+    storeSelect.value = "";
+
+    scanLocked = false;
+
+    storeScreen.classList.remove("hidden");
+
+});
+
+
+// ==========================================
+// INITIALIZE APPLICATION
+// ==========================================
+
+loadDatabase();
+
 </script>
 
 </body>
