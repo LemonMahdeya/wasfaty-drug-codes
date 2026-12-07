@@ -61,7 +61,7 @@
             display: none !important;
         }
 
-        select, button {
+        select, input, button {
             width: 100%;
             padding: 14px;
             font-size: 1rem;
@@ -70,9 +70,17 @@
             border: 1px solid var(--border);
         }
 
-        select {
+        select, input {
             background-color: #fff;
             color: var(--text);
+        }
+
+        input {
+            padding: 14px;
+            font-size: 1rem;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
         }
 
         button {
@@ -298,6 +306,20 @@
             📷 Scan New Barcode
         </button>
 
+        <div id="ascon-search-section">
+            <input
+                type="text"
+                id="ascon-code-input"
+                placeholder="Enter Ascon Code"
+                autocomplete="off"
+                inputmode="text"
+            >
+
+            <button id="search-ascon-btn" class="btn-secondary">
+                🔎 Search by Ascon Code
+            </button>
+        </div>
+
         <div id="reader" class="hidden"></div>
 
         <button id="stop-scan-btn" class="btn-outline hidden">
@@ -399,6 +421,12 @@ const resultStoreDisplay =
 
 const startScanBtn =
     document.getElementById("start-scan-btn");
+
+const asconCodeInput =
+    document.getElementById("ascon-code-input");
+
+const searchAsconBtn =
+    document.getElementById("search-ascon-btn");
 
 const stopScanBtn =
     document.getElementById("stop-scan-btn");
@@ -867,6 +895,101 @@ function searchBarcode(barcode) {
     }
 
 }
+
+
+// ==========================================
+// SEARCH BY ASCON CODE
+// ==========================================
+
+function searchAsconCode() {
+
+    const asconCode = normalizeText(asconCodeInput.value);
+
+    if (!asconCode) {
+        alert("Please enter an Ascon Code first.");
+        asconCodeInput.focus();
+        return;
+    }
+
+    // Ignore leading zeros while keeping the search an exact match.
+    // All-zero values are normalized to "0".
+    const normalizedAsconCode = asconCode.replace(/^0+/, "") || "0";
+
+    scanScreen.classList.add("hidden");
+
+    resultScreen.classList.remove("hidden");
+
+    errorBox.classList.add("hidden");
+
+    dataBox.classList.add("hidden");
+
+    duplicateInfo.classList.add("hidden");
+
+    resultsContainer.innerHTML = "";
+
+    // Search all records in the selected store by exact Ascon Code,
+    // ignoring leading zeros in both the entered code and database value.
+    const matches = records.filter(item => {
+        const recordAsconCode =
+            normalizeText(item.ascon_code).replace(/^0+/, "") || "0";
+
+        return (
+            normalizeText(item.store_name) === selectedStore &&
+            recordAsconCode === normalizedAsconCode
+        );
+    });
+
+    if (matches.length > 0) {
+
+        errorBox.classList.add("hidden");
+
+        dataBox.classList.remove("hidden");
+
+        // Show duplicate count if more than one record exists.
+        if (matches.length > 1) {
+
+            duplicateInfo.classList.remove("hidden");
+
+            duplicateInfo.textContent =
+                `Found ${matches.length} matching records for this Ascon Code.`;
+
+        }
+
+        // Display every matching record using the existing layout.
+        matches.forEach((record, index) => {
+
+            renderRecord(record, index, matches.length);
+
+        });
+
+    } else {
+
+        dataBox.classList.add("hidden");
+
+        errorBox.classList.remove("hidden");
+
+        errorBox.textContent =
+            `Ascon Code ${asconCode} not found in ${selectedStore}!`;
+
+    }
+
+}
+
+
+// ==========================================
+// ASCON SEARCH BUTTON EVENTS
+// ==========================================
+
+searchAsconBtn.addEventListener("click", searchAsconCode);
+
+asconCodeInput.addEventListener("keydown", event => {
+
+    if (event.key === "Enter") {
+        event.preventDefault();
+        searchAsconCode();
+    }
+
+});
 
 
 // ==========================================
