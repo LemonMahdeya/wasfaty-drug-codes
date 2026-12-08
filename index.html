@@ -384,6 +384,10 @@ let isStartingScanner = false;
 
 let scanLocked = false;
 
+let lastScannedCode = "";
+
+let consecutiveMatchCount = 0;
+
 
 // ==========================================
 // DOM ELEMENTS
@@ -665,6 +669,8 @@ startScanBtn.addEventListener("click", async () => {
 
     isStartingScanner = true;
     scanLocked = false;
+    lastScannedCode = "";
+    consecutiveMatchCount = 0;
 
     startScanBtn.disabled = true;
     startScanBtn.classList.add("hidden");
@@ -681,20 +687,23 @@ startScanBtn.addEventListener("click", async () => {
                 Html5QrcodeSupportedFormats.EAN_8,
                 Html5QrcodeSupportedFormats.UPC_A,
                 Html5QrcodeSupportedFormats.UPC_E,
-                Html5QrcodeSupportedFormats.CODE_128,
-                Html5QrcodeSupportedFormats.CODE_39,
-                Html5QrcodeSupportedFormats.ITF
+                Html5QrcodeSupportedFormats.CODE_128
             ],
             verbose: false
         });
 
         const config = {
-            fps: 15,
+            fps: 20,
             qrbox: {
-                width: 260,
-                height: 120
+                width: 250,
+                height: 75
             },
-            aspectRatio: 1.0
+            videoConstraints: {
+                facingMode: "environment",
+                focusMode: "continuous",
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            }
         };
 
         const cameras = await Html5Qrcode.getCameras();
@@ -783,6 +792,8 @@ async function stopCamera() {
 function resetScannerUI() {
 
     scanLocked = false;
+    lastScannedCode = "";
+    consecutiveMatchCount = 0;
     readerDiv.classList.add("hidden");
     stopScanBtn.classList.add("hidden");
     startScanBtn.classList.remove("hidden");
@@ -799,13 +810,25 @@ function onScanSuccess(decodedText) {
 
     if (scanLocked) return;
 
+    const barcode = normalizeText(decodedText);
+
+    if (barcode === lastScannedCode) {
+        consecutiveMatchCount++;
+    } else {
+        lastScannedCode = barcode;
+        consecutiveMatchCount = 1;
+        return;
+    }
+
+    if (consecutiveMatchCount < 2) return;
+
     scanLocked = true;
+    lastScannedCode = "";
+    consecutiveMatchCount = 0;
 
     if (navigator.vibrate) {
         navigator.vibrate(100);
     }
-
-    const barcode = normalizeText(decodedText);
 
     stopCamera().then(() => {
 
